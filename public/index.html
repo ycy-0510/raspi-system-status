@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Server Status</title>
+    <link href="/css/output.css" rel="stylesheet">
+    <!-- 在 head 加入 Google Material Icons -->
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <!-- 在 head 加入 Font Awesome CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+</head>
+
+<body class="bg-gray-900 text-white">
+    <div class="container mx-auto px-4 py-8">
+        <h1 class="text-4xl font-bold text-center mb-8">Server Status</h1>
+        <div id="status" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+
+        function getStatusColor(usage) {
+            if (usage < 60) return 'bg-green-500';
+            if (usage < 85) return 'bg-yellow-500';
+            return 'bg-red-500';
+        }
+
+        function getStatusText(usage) {
+            if (usage < 60) return '正常';
+            if (usage < 85) return '警告';
+            return '危險';
+        }
+
+        function getTempStatusColor(temp) {
+            if (temp < 60) return 'bg-green-500';
+            if (temp < 80) return 'bg-yellow-500';
+            return 'bg-red-500';
+        }
+
+        function getTempStatusText(temp) {
+            if (temp < 60) return '正常';
+            if (temp < 90) return '警告';
+            return '過熱';
+        }
+
+        function getFanStatusColor(rpm) {
+            if (rpm === 0) return 'bg-red-500';
+            if (rpm < 2000) return 'bg-yellow-500';
+            return 'bg-green-500';
+        }
+
+        function getFanStatusText(rpm) {
+            if (rpm === 0) return '停止';
+            if (rpm < 2000) return '低速';
+            return '正常';
+        }
+
+        socket.on('status', (data) => {
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = `
+                <div class="bg-gray-800 p-6 rounded-lg shadow-lg hover:scale-105 transition-transform duration-200">
+                    <div class="flex items-center mb-4">
+                        <i class="fa-solid fa-microchip text-3xl mr-2"></i>
+                        <h2 class="text-2xl font-bold">CPU</h2>
+                    </div>
+                    <div class="w-full bg-gray-700 rounded-full h-4 mb-2">
+                        <div class="${getStatusColor(data.cpu)} h-4 rounded-full" style="width: ${data.cpu}%"></div>
+                    </div>
+                    <p>使用率: <span class="font-mono">${data.cpu.toFixed(2)}%</span></p>
+                    <p class="text-sm text-gray-400">已使用核心數: <span class="font-mono">${data.cpuCores.toFixed(1)} / ${data.totalCores}</span></p>
+                    <p class="mt-2 text-sm">${getStatusText(data.cpu)}</p>
+                </div>
+                <div class="bg-gray-800 p-6 rounded-lg shadow-lg hover:scale-105 transition-transform duration-200">
+                    <div class="flex items-center mb-4">
+                        <i class="fa-solid fa-memory text-3xl mr-2"></i>
+                        <h2 class="text-2xl font-bold">Memory</h2>
+                    </div>
+                    <div class="w-full bg-gray-700 rounded-full h-4 mb-2">
+                        <div class="${getStatusColor(data.mem)} h-4 rounded-full" style="width: ${data.mem}%"></div>
+                    </div>
+                    <p>使用率: <span class="font-mono">${data.mem.toFixed(2)}%</span></p>
+                    <p class="text-sm text-gray-400">已使用: <span class="font-mono">${(data.memUsed / 1024 / 1024 / 1024).toFixed(1)} GB / ${(data.memTotal / 1024 / 1024 / 1024).toFixed(1)} GB</span></p>
+                    <p class="mt-2 text-sm">${getStatusText(data.mem)}</p>
+                </div>
+                <div class="bg-gray-800 p-6 rounded-lg shadow-lg hover:scale-105 transition-transform duration-200">
+                    <div class="flex items-center mb-4">
+                        <i class="fa-solid fa-hard-drive text-3xl mr-2"></i>
+                        <h2 class="text-2xl font-bold">Disk</h2>
+                    </div>
+                    <div class="w-full bg-gray-700 rounded-full h-4 mb-2">
+                        <div class="${getStatusColor(data.disk ?? 0)} h-4 rounded-full" style="width: ${(data.disk ?? 0)}%"></div>
+                    </div>
+                    <p>使用率: <span class="font-mono">${(data.disk ?? 0).toFixed(2)}%</span></p>
+                    <p class="text-sm text-gray-400">已使用: <span class="font-mono">${(data.diskUsed / 1024 / 1024 / 1024).toFixed(1)} GB / ${(data.diskTotal / 1024 / 1024 / 1024).toFixed(1)} GB</span></p>
+                    <p class="mt-2 text-sm">${getStatusText(data.disk ?? 0)}</p>
+                </div>
+                <div class="bg-gray-800 p-6 rounded-lg shadow-lg hover:scale-105 transition-transform duration-200">
+                    <div class="flex items-center mb-4">
+                        <i class="fa-solid fa-temperature-high text-3xl mr-2"></i>
+                        <h2 class="text-2xl font-bold">Temperature</h2>
+                    </div>
+                    <div class="w-full bg-gray-700 rounded-full h-4 mb-2">
+                        <div class="${getTempStatusColor(data.temp)} h-4 rounded-full" style="width: ${Math.min(data.temp, 100)}%"></div>
+                    </div>
+                    <p>CPU溫度: <span class="font-mono">${data.temp.toFixed(1)}°C</span></p>
+                    <p class="mt-2 text-sm">${getTempStatusText(data.temp)}</p>
+                </div>
+                <div class="bg-gray-800 p-6 rounded-lg shadow-lg hover:scale-105 transition-transform duration-200">
+                    <div class="flex items-center mb-4">
+                        <i class="fa-solid fa-fan text-3xl mr-2"></i>
+                        <h2 class="text-2xl font-bold">Fan Speed</h2>
+                    </div>
+                    <div class="w-full bg-gray-700 rounded-full h-4 mb-2">
+                        <div class="${getFanStatusColor(data.fanSpeed)} h-4 rounded-full" 
+                             style="width: ${Math.min((data.fanSpeed / 5000) * 100, 100)}%"></div>
+                    </div>
+                    <p>轉速: <span class="font-mono">${data.fanSpeed} RPM</span></p>
+                    <p class="mt-2 text-sm">${getFanStatusText(data.fanSpeed)}</p>
+                </div>
+                <div class="bg-gray-800 p-6 rounded-lg shadow-lg hover:scale-105 transition-transform duration-200">
+                    <div class="flex items-center mb-4">
+                        <i class="fa-solid fa-network-wired text-3xl mr-2"></i>
+                        <h2 class="text-2xl font-bold">Network Traffic</h2>
+                    </div>
+                    <p>下載速度: <span class="font-mono">${(data.network.download / 1024).toFixed(2)} MB/s</span></p>
+                    <p>上傳速度: <span class="font-mono">${(data.network.upload / 1024).toFixed(2)} MB/s</span></p>
+                </div>
+            `;
+        });
+    </script>
+</body>
+
+</html>
